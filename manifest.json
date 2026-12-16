@@ -1,0 +1,10 @@
+{
+  "name": "لوحة مستر أمير — رفيق التركيز والعلوم",
+  "short_name": "لوحة مستر أمير",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#070B14",
+  "theme_color": "#070B14",
+  "dir": "rtl",
+  "lang": "ar"
+}
