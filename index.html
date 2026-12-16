@@ -1300,36 +1300,39 @@
       btn.disabled = true;
 
       if (state.geminiApiKey && state.geminiApiKey.trim().length > 10) {
-        try {
-          const prompt = `أنت مستشار تربوي وخبير علم نفس مدرسي متخصص في المدارس الحكومية المصرية المزدحمة. الأستاذ أمير (مدرس علوم) بيحكيلك الموقف ده اللي حصل معاه:
-"${situation}"
-رد عليه بالعامية المصرية الراقية والمشجعة في نقاط واضحة ومختصرة جداً:
-1. التحليل النفسي السريع لسبب تصرف الطالب.
-2. 3 خطوات عملية فورية جوه الفصل.
-3. جملة سحرية يقدر يقولها للطالب تحفظ هيبته وتكسب الطالب.`;
-          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(state.geminiApiKey.trim())}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
-          });
-          if (!res.ok) throw new Error('API Error');
-          const data = await res.json();
-          const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (!reply) throw new Error('Empty reply');
-          resultBox.textContent = reply.trim();
-          state.xp += 10;
-          playSfx('correct');
-          saveState();
-          updateTimerUI();
-          btn.disabled = false;
-          return;
-        } catch (err) {
-          // Fallback seamlessly to local smart analyzer if API fails or key is invalid
-          resultBox.textContent = localSmartClassroomAdvice(situation) + '\n\n(ملاحظة: تم الرد بالمحلل المحلي لتعذر الاتصال بـ Gemini API)';
-          playSfx('log');
-          btn.disabled = false;
-          return;
+        const key = state.geminiApiKey.trim();
+        const prompt = `أنت مستشار تربوي وخبير علم نفس مدرسي متخصص في المدارس الحكومية المصرية المزدحمة. الأستاذ أمير (مدرس علوم) بيحكيلك الموقف ده اللي حصل معاه:\n"${situation}"\nرد عليه بالعامية المصرية الراقية والمشجعة في نقاط واضحة ومختصرة جداً:\n1. التحليل النفسي السريع لسبب تصرف الطالب.\n2. 3 خطوات عملية فورية جوه الفصل.\n3. جملة سحرية يقدر يقولها للطالب تحفظ هيبته وتكسب الطالب.`;
+        const models = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+        let lastErr = '';
+        for (const model of models) {
+          try {
+            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              lastErr = data?.error?.message || `HTTP ${res.status}`;
+              continue;
+            }
+            const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (!reply) { lastErr = 'رد فارغ'; continue; }
+            resultBox.textContent = reply.trim();
+            state.xp += 10;
+            playSfx('correct');
+            saveState();
+            updateTimerUI();
+            btn.disabled = false;
+            return;
+          } catch (err) {
+            lastErr = err?.message || 'خطأ في الشبكة';
+          }
         }
+        resultBox.textContent = localSmartClassroomAdvice(situation) + `\n\n(ملاحظة: تم الرد بالمحلل المحلي — سبب تعذر Gemini API: ${lastErr})`;
+        playSfx('log');
+        btn.disabled = false;
+        return;
       }
 
       setTimeout(() => {
